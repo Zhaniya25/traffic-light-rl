@@ -213,7 +213,7 @@
     </div>
     <div class="grid-2" style="margin-top:18px">
       <div class="card"><h3>Setup</h3><ul><li>Lane-area detectors on the last 150 m act as queue sensors</li><li>One decision per second; minimum green 10 s, yellow 3 s + all-red 2 s, maximum green 60 s</li><li>Assumed, not measured: 216–720 vehicles / h per approach; 65% straight, 20% left, 15% right</li><li>Python agents control the light through SUMO's TraCI-compatible library</li></ul></div>
-      <div class="card"><h3>Validation checks: all passed</h3><ul><li>Planned vehicles = arrived + still in the network</li><li>No collisions and no lost (“teleported”) vehicles</li><li>Green always 10–60 s, also for a random controller</li><li>The same seed repeats the same result</li><li>Still open: lanes and phases against the satellite view (needs the real map)</li></ul></div>
+      <div class="card"><h3>Validation checks: 4 passed, 2 open</h3><ul><li>Planned vehicles = arrived + still in the network</li><li>No collisions and no lost (“teleported”) vehicles</li><li>Green always 10–60 s, also for a random controller</li><li>The same seed repeats the same result</li><li>Open until the real map is added: lanes and phases against the satellite view; realistic peak-hour queues</li></ul></div>
     </div>
   </div>
 </section>
