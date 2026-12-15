@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Traffic Light RL</title>
+<meta name="claude:search" content="Interactive traffic light simulation of a 4-way intersection on a dark blue page. Visitors switch between five signal controllers and five traffic scenarios, train Q-learning and a Deep Q-Network in the browser, and compare waiting times in charts and tables. A reinforcement learning project website.">
+<meta name="description" content="Adaptive traffic light control with reinforcement learning: a live simulation where tabular Q-learning and a Deep Q-Network are trained in the browser and compared with fixed-time and actuated control.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='9' y='1' width='14' height='30' rx='5' fill='%230a1220'/%3E%3Ccircle cx='16' cy='8' r='4' fill='%23f26b6b'/%3E%3Ccircle cx='16' cy='16' r='4' fill='%23fdb05a'/%3E%3Ccircle cx='16' cy='24' r='4' fill='%234cdb94'/%3E%3C/svg%3E">
+</head>
+<body>
+
+<nav class="nav">
+  <div class="wrap">
+    <a class="brand" href="#top"><span class="lamp"><i style="background:#f26b6b"></i><i style="background:#fdb05a"></i><i style="background:#4cdb94"></i></span>Traffic Light RL</a>
+    <div class="nav-links">
+      <a href="#demo">Live demo</a><a href="#method">Method</a><a href="#train">Training</a><a href="#results">Results</a><a href="#plan">Plan</a><a href="#refs">References</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero" id="top">
+  <div class="wrap">
+    <div class="kicker">SIS team project · Reinforcement learning</div>
+    <h1>Adaptive Traffic Light Control Using Reinforcement Learning</h1>
+    <p class="lead">Can an agent reduce vehicle waiting time by adapting signal phases to traffic? We compare tabular Q-learning and a Deep Q-Network with fixed-time and rule-based control.</p>
+    <div class="team">Team: Omar Zhaniya · Kineshova Aruzhan</div>
+    <div class="cta">
+      <a class="btn primary" href="#demo">Watch the live simulation</a>
+      <a class="btn" href="#train">Train the agents</a>
+    </div>
+    <p class="note">Everything on this page runs in your browser: the simulator, the training and the benchmark. The demo, training curves and benchmark are computed live; only the repeated-training table is computed in advance, because it takes many minutes. This is the Stage 1 prototype; Stage 2 moves the experiment to the SUMO simulator on a real intersection.</p>
+  </div>
+</header>
+
+<!-- LIVE DEMO -->
+<section class="block" id="demo">
+  <div class="wrap">
+    <div class="kicker">Live demo</div>
+    <h2>One intersection, five controllers</h2>
+    <div class="rule"></div>
+    <p class="intro">Pick a controller and a traffic scenario. Orange cars are waiting at a red light; blue cars are queued on green and about to move. The same random seed gives every controller exactly the same traffic.</p>
+    <div class="demo">
+      <div class="canvas-card"><canvas id="sim" width="640" height="640" aria-label="Animated intersection simulation"></canvas></div>
+      <div class="panel">
+        <h3>Controller</h3>
+        <div class="seg" id="ctrlSeg">
+          <button data-c="fixed" aria-pressed="false"><span class="k" style="background:var(--c-fixed)"></span><span>Fixed-time<small>Webster plan</small></span></button>
+          <button data-c="longest" aria-pressed="false"><span class="k" style="background:var(--c-longest)"></span><span>Longest-queue<small>Rule-based</small></span></button>
+          <button data-c="rule" aria-pressed="false"><span class="k" style="background:var(--c-rule)"></span><span>Actuated<small>Rule-based</small></span></button>
+          <button data-c="q" aria-pressed="true"><span class="k" style="background:var(--c-q)"></span><span>Q-learning<small id="qLbl">training…</small></span></button>
+          <button data-c="dqn" aria-pressed="false" disabled><span class="k" style="background:var(--c-dqn)"></span><span>DQN<small id="dqnLbl">train it below</small></span></button>
+        </div>
+        <h3>Traffic scenario</h3>
+        <select id="scenSel" aria-label="Traffic scenario"></select>
+        <h3>Playback</h3>
+        <div class="row">
+          <button class="btn sm" id="playBtn">Pause</button>
+          <button class="btn sm" id="resetBtn">Restart</button>
+          <div class="speed" id="speedSeg" role="group" aria-label="Speed">
+            <button data-s="1">1×</button><button data-s="5" aria-pressed="true">5×</button><button data-s="20">20×</button><button data-s="60">60×</button>
+          </div>
+        </div>
+        <h3>Live metrics</h3>
+        <div class="stats">
+          <div class="stat"><div class="v" id="mTime">0:00</div><div class="l">Simulated time (of 60:00)</div></div>
+          <div class="stat"><div class="v" id="mWait">0.0 s</div><div class="l">Average waiting time</div></div>
+          <div class="stat"><div class="v" id="mQueue">0</div><div class="l">Vehicles waiting now</div></div>
+          <div class="stat"><div class="v" id="mThr">0</div><div class="l">Vehicles served</div></div>
+        </div>
+        <div class="decision" id="decision"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- PROBLEM -->
+<section class="block" id="problem">
+  <div class="wrap">
+    <div class="kicker">01 · Problem</div>
+    <h2>Why fixed-time traffic lights can be inefficient</h2>
+    <div class="rule"></div>
+    <div class="cards">
+      <div class="card accent" style="--c:var(--red)"><h3>The problem</h3><p>A fixed schedule gives each direction a preset green time, even when traffic demand changes.</p></div>
+      <div class="card accent" style="--c:var(--amber)"><h3>The consequence</h3><p>One lane may stay nearly empty while vehicles accumulate in another queue.</p></div>
+      <div class="card accent" style="--c:var(--teal)"><h3>The opportunity</h3><p>An adaptive controller can use live queue data to decide when to keep or switch the green phase.</p></div>
+    </div>
+    <div style="margin-top:34px">
+      <div class="kicker" style="margin-bottom:6px">Research questions</div>
+      <div class="rq"><span class="tag">RQ1</span><p>Can reinforcement learning reduce average waiting time compared with fixed-time and rule-based control?</p></div>
+      <div class="rq"><span class="tag">RQ2</span><p>Does a Deep Q-Network outperform tabular Q-learning, and is the extra complexity worth it?</p></div>
+      <p class="intro" style="margin-top:14px;margin-bottom:0;font-size:15px">Prior work: traffic signal control methods are reviewed in [1]; tabular RL [2] and deep RL [3, 4] have been applied to signal control in simulation.</p>
+    </div>
+  </div>
+</section>
+
+<!-- METHOD -->
+<section class="block" id="method">
+  <div class="wrap">
+    <div class="kicker">02 · AI method</div>
+    <h2>Two reinforcement-learning agents, one task</h2>
+    <div class="rule"></div>
+    <div class="cards">
+      <div class="card accent" style="--c:#5aa7f5"><h3>1 · Observe</h3><p><b>State:</b> queue on each of the 4 approaches, current green phase, time since the last switch.</p></div>
+      <div class="card accent" style="--c:var(--amber)"><h3>2 · Act</h3><p><b>Action:</b> every second, keep the current green phase or switch to the other one.</p></div>
+      <div class="card accent" style="--c:var(--green)"><h3>3 · Learn</h3><p><b>Reward:</b> minus the number of waiting vehicles, every second. Fewer waiting cars means a higher reward.</p></div>
+    </div>
+    <div class="grid-2" style="margin-top:18px">
+      <div class="card accent" style="--c:var(--c-q)"><h3>Agent A · Tabular Q-learning <span class="cite">[5, 6]</span></h3>
+        <ul><li>Queues grouped into bins: 0 · 1–3 · 4–7 · 8+</li><li>Green time grouped: 10–19 s · 20–39 s · 40+ s</li><li>4⁴ × 2 × 3 = 1,536 states stored in a table</li><li>ε-greedy exploration, 3,000 one-hour training episodes</li></ul></div>
+      <div class="card accent" style="--c:var(--c-dqn)"><h3>Agent B · Deep Q-Network <span class="cite">[7]</span></h3>
+        <ul><li>Exact queue values, no bins (7 inputs)</li><li>Neural network: 2 hidden layers × 64 units, ReLU</li><li>Experience replay, target network, Adam, Huber loss</li><li>150 half-hour training episodes</li></ul></div>
+    </div>
+    <div class="strip"><b>Safety constraints (same for all controllers):</b> minimum green 10 s · yellow 3 s + all-red 2 s on every switch · maximum green 60 s, so no direction is starved.</div>
+    <div class="cards" style="margin-top:18px">
+      <div class="card accent" style="--c:var(--c-fixed)"><h3>Baseline 1 · Fixed-time</h3><p class="sub" style="margin-top:0">Cycle length and green splits calculated for each scenario with Webster's method <span class="cite">[10]</span> from the average demand.</p></div>
+      <div class="card accent" style="--c:var(--c-longest)"><h3>Baseline 2 · Longest queue</h3><p class="sub" style="margin-top:0">Give green to the direction with more waiting cars. This is the rule from our proposal. In peak traffic it switches too often and loses capacity, so we added a stronger rule, Baseline 3.</p></div>
+      <div class="card accent" style="--c:var(--c-rule)"><h3>Baseline 3 · Actuated</h3><p class="sub" style="margin-top:0">Keep green while cars are still queued on the green approaches; switch once they have cleared and someone is waiting on red.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- TRAINING -->
+<section class="block" id="train">
+  <div class="wrap">
+    <div class="kicker">03 · Training</div>
+    <h2>Train the agents in your browser</h2>
+    <div class="rule"></div>
+    <p class="intro">Agents train on low, medium, peak and unbalanced traffic. Every few episodes they are scored on separate validation seeds, and the best version is kept. The dashed lines show the fixed-time and actuated baselines on the same validation traffic. Each press of Retrain starts from a new random seed. Lower is better.</p>
+    <div class="train-grid">
+      <div class="train-card">
+        <header><h3><span class="k" style="background:var(--c-q)"></span>Q-learning</h3><button class="btn sm" id="trainQ">Retrain</button></header>
+        <div class="meta">3,000 episodes × 1 h · about 2–5 seconds</div>
+        <div class="progress"><i id="qProg"></i></div>
+        <div class="status" id="qStatus">Waiting…</div>
+        <div class="status" style="margin-top:10px;color:var(--text)">Average waiting time on validation traffic (s) · lower is better</div>
+        <div class="chart" id="qChart"></div>
+      </div>
+      <div class="train-card">
+        <header><h3><span class="k" style="background:var(--c-dqn)"></span>Deep Q-Network</h3><button class="btn sm primary" id="trainDQN">Train DQN</button></header>
+        <div class="meta">150 episodes × 30 min · about 20–60 seconds</div>
+        <div class="progress"><i id="dqnProg" style="background:var(--c-dqn)"></i></div>
+        <div class="status" id="dqnStatus">Not trained yet.</div>
+        <div class="status" style="margin-top:10px;color:var(--text)">Average waiting time on validation traffic (s) · lower is better</div>
+        <div class="chart" id="dqnChart"><div class="empty">Press “Train DQN” to start.</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- RESULTS -->
+<section class="block" id="results">
+  <div class="wrap">
+    <div class="kicker">04 · Evaluation</div>
+    <h2>Benchmark on unseen traffic</h2>
+    <div class="rule"></div>
+    <p class="intro">Every controller runs one simulated hour on each of 5 scenarios with 10 random seeds that were never used in training or validation. The held-out scenario (a rush hour that moves from N–S to E–W) is a demand pattern the agents never saw. Bars show the mean; whiskers show ± one standard deviation.</p>
+    <div class="bench-card">
+      <div class="bench-head">
+        <div class="row">
+          <button class="btn primary sm" id="benchBtn">Run benchmark</button>
+          <span class="status" id="benchStatus"></span>
+        </div>
+        <div class="row"><label for="metricSel" class="status" style="min-height:0">Metric</label>
+          <select id="metricSel">
+            <option value="avgWait">Average waiting time (s)</option>
+            <option value="avgQueue">Average queue (vehicles)</option>
+            <option value="throughput">Throughput (vehicles / h)</option>
+            <option value="stopRate">Share of vehicles that stopped</option>
+          </select>
+        </div>
+      </div>
+      <div class="legend" id="benchLegend"></div>
+      <div class="chart" id="benchChart"><div class="empty">Run the benchmark to see results. DQN is included once it is trained.</div></div>
+      <div class="table-wrap" id="benchTable"></div>
+      <div class="summary" id="benchSummary"></div>
+    </div>
+    <div class="bench-card study">
+      <h3>Does the result hold when training is repeated?</h3>
+      <p>One training run can be lucky. Here every agent was trained 5 times with different seeds and tested on the same 10 unseen traffic seeds. Cells show the mean, with the range over the 5 runs below it. The two 75-hour columns give both agents the same amount of traffic.</p>
+      <div class="table-wrap" id="studyTable"></div>
+      <div class="summary"><ul id="studyText"><li><b>RQ1, against fixed-time:</b> with enough training, both agents wait less than fixed-time in all 5 scenarios. DQN trained for only 75 hours is worse than fixed-time in low traffic in 4 of 5 runs.</li><li><b>RQ1, against actuated:</b> no agent beats this simple rule consistently. Of the 25 run-and-scenario pairs of the 600-hour DQN, 2 are clearly better than actuated, 9 clearly worse and 14 show no clear difference (95% paired intervals).</li><li><b>RQ2:</b> with the same 75 hours of traffic, DQN is far better than Q-learning in every scenario. With 600 hours it is also better on average than Q-learning with 3,000 hours. DQN learns from less traffic, but each hour costs much more computing time.</li></ul></div>
+    </div>
+  </div>
+</section>
+
+<!-- SIMULATOR -->
+<section class="block" id="sim-model">
+  <div class="wrap">
+    <div class="kicker">05 · Environment</div>
+    <h2>The simulator and its validation checks</h2>
+    <div class="rule"></div>
+    <div class="grid-2" style="align-items:start">
+      <div class="card"><h3>Model</h3>
+        <ul>
+          <li>1-second time step, one lane per approach, two phases (N–S, E–W)</li>
+          <li>Poisson arrivals; rates from 0.06 to 0.22 vehicles / s per approach</li>
+          <li>Queues discharge at 0.5 vehicles / s while green, after a 2 s start-up delay</li>
+          <li>Waiting time = time from arrival to crossing the stop line</li>
+          <li>Seeded random numbers, so every controller sees identical traffic</li>
+        </ul></div>
+      <div><div class="checks" id="checks"></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- PLAN -->
+<section class="block" id="plan">
+  <div class="wrap">
+    <div class="kicker">06 · Work plan</div>
+    <h2>Two stages</h2>
+    <div class="rule"></div>
+    <div class="timeline">
+      <div class="stage" style="--c:var(--teal)"><div class="when">Stage 1 · Core<small>Weeks 1–6</small></div>
+        <div><b>Simple intersection, baselines, Q-learning and DQN</b> <span class="pill done">Prototype on this page</span>
+          <ul><li>Simulator with validation checks, fixed-time, longest-queue and actuated baselines</li><li>Tabular Q-learning and DQN, fair benchmark on unseen seeds</li><li>Week 6 checkpoint: if RL does not beat fixed-time, simplify the state and reward</li></ul></div></div>
+      <div class="stage" style="--c:var(--c-dqn)"><div class="when">Stage 2 · Extension<small>Weeks 7–12</small></div>
+        <div><b>Real intersection in SUMO</b> <span class="cite">[8]</span> <span class="pill next">Next</span>
+          <ul><li>Import a real city intersection from OpenStreetMap <span class="cite">[9]</span>; check lanes and phases</li><li>Connect the same agents through TraCI; off-peak and peak traffic flows</li><li>Full evaluation, final report and demo</li></ul></div></div>
+    </div>
+    <div class="strip"><b>If RL performs worse:</b> we report it, inspect the failure cases, and discuss when a simpler fixed-time or rule-based method is the better choice.</div>
+  </div>
+</section>
+
+<!-- REFERENCES -->
+<section class="block" id="refs">
+  <div class="wrap">
+    <div class="kicker">References</div>
+    <h2>References</h2>
+    <div class="rule"></div>
+    <ol class="refs">
+      <li><span class="n">[1]</span><span>H. Wei, G. Zheng, V. Gayah, and Z. Li, “A survey on traffic signal control methods,” <i>arXiv preprint</i> arXiv:1904.08117, 2019.<br><a href="https://arxiv.org/abs/1904.08117">arxiv.org/abs/1904.08117</a></span></li>
+      <li><span class="n">[2]</span><span>B. Abdulhai, R. Pringle, and G. J. Karakoulas, “Reinforcement learning for true adaptive traffic signal control,” <i>Journal of Transportation Engineering</i>, vol. 129, no. 3, pp. 278–285, 2003.<br><a href="https://doi.org/10.1061/(ASCE)0733-947X(2003)129:3(278)">doi:10.1061/(ASCE)0733-947X(2003)129:3(278)</a></span></li>
+      <li><span class="n">[3]</span><span>H. Wei, G. Zheng, H. Yao, and Z. Li, “IntelliLight: A reinforcement learning approach for intelligent traffic light control,” in <i>Proc. ACM SIGKDD (KDD ’18)</i>, 2018, pp. 2496–2505.<br><a href="https://doi.org/10.1145/3219819.3220096">doi:10.1145/3219819.3220096</a></span></li>
+      <li><span class="n">[4]</span><span>W. Genders and S. Razavi, “Using a deep reinforcement learning agent for traffic signal control,” <i>arXiv preprint</i> arXiv:1611.01142, 2016.<br><a href="https://arxiv.org/abs/1611.01142">arxiv.org/abs/1611.01142</a></span></li>
+      <li><span class="n">[5]</span><span>R. S. Sutton and A. G. Barto, <i>Reinforcement Learning: An Introduction</i>, 2nd ed. Cambridge, MA: MIT Press, 2018.</span></li>
+      <li><span class="n">[6]</span><span>C. J. C. H. Watkins and P. Dayan, “Q-learning,” <i>Machine Learning</i>, vol. 8, no. 3–4, pp. 279–292, 1992.<br><a href="https://doi.org/10.1007/BF00992698">doi:10.1007/BF00992698</a></span></li>
+      <li><span class="n">[7]</span><span>V. Mnih <i>et al.</i>, “Human-level control through deep reinforcement learning,” <i>Nature</i>, vol. 518, pp. 529–533, 2015.<br><a href="https://doi.org/10.1038/nature14236">doi:10.1038/nature14236</a></span></li>
+      <li><span class="n">[8]</span><span>P. Alvarez Lopez <i>et al.</i>, “Microscopic traffic simulation using SUMO,” in <i>Proc. IEEE ITSC</i>, 2018, pp. 2575–2582.<br><a href="https://doi.org/10.1109/ITSC.2018.8569938">doi:10.1109/ITSC.2018.8569938</a></span></li>
+      <li><span class="n">[9]</span><span>M. Haklay and P. Weber, “OpenStreetMap: User-generated street maps,” <i>IEEE Pervasive Computing</i>, vol. 7, no. 4, pp. 12–18, 2008.<br><a href="https://doi.org/10.1109/MPRV.2008.80">doi:10.1109/MPRV.2008.80</a></span></li>
+      <li><span class="n">[10]</span><span>F. V. Webster, “Traffic signal settings,” Road Research Technical Paper No. 39, Road Research Laboratory, HMSO, London, 1958.</span></li>
+    </ol>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">SIS team project · Omar Zhaniya, Kineshova Aruzhan · Stage 1 prototype: simulation, training and benchmark run in the browser.</div>
+</footer>
+
+<script src="js/sim.js"></script>
+<script src="js/charts.js"></script>
+<script src="js/study-data.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
