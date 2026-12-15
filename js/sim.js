@@ -42,7 +42,7 @@
 
   // Arrival rates in vehicles per second for [N, S, E, W]
   const SCENARIOS = {
-    low:        { name: 'Low traffic',        short: 'Low',        rate: () => [0.06, 0.06, 0.06, 0.06] },
+    low:        { name: 'Off-peak traffic',   short: 'Off-peak',        rate: () => [0.06, 0.06, 0.06, 0.06] },
     medium:     { name: 'Medium traffic',     short: 'Medium',     rate: () => [0.11, 0.11, 0.11, 0.11] },
     peak:       { name: 'Peak traffic',       short: 'Peak',       rate: () => [0.16, 0.16, 0.16, 0.16] },
     unbalanced: { name: 'Unbalanced (N–S heavy)', short: 'Unbalanced', rate: () => [0.22, 0.22, 0.06, 0.06] },

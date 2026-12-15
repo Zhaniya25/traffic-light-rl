@@ -18,7 +18,7 @@
   <div class="wrap">
     <a class="brand" href="#top"><span class="lamp"><i style="background:#f26b6b"></i><i style="background:#fdb05a"></i><i style="background:#4cdb94"></i></span>Traffic Light RL</a>
     <div class="nav-links">
-      <a href="#demo">Live demo</a><a href="#method">Method</a><a href="#train">Training</a><a href="#results">Results</a><a href="#plan">Plan</a><a href="#refs">References</a>
+      <a href="#demo">Live demo</a><a href="#method">Method</a><a href="#train">Training</a><a href="#results">Results</a><a href="#sumo">SUMO</a><a href="#plan">Plan</a><a href="#refs">References</a>
     </div>
   </div>
 </nav>
@@ -33,7 +33,7 @@
       <a class="btn primary" href="#demo">Watch the live simulation</a>
       <a class="btn" href="#train">Train the agents</a>
     </div>
-    <p class="note">Everything on this page runs in your browser: the simulator, the training and the benchmark. The demo, training curves and benchmark are computed live; only the repeated-training table is computed in advance, because it takes many minutes. This is the Stage 1 prototype; Stage 2 moves the experiment to the SUMO simulator on a real intersection.</p>
+    <p class="note">Everything on this page runs in your browser: the simulator, the training and the benchmark. The demo, training curves and benchmark are computed live; the repeated-training table and the SUMO results are computed in advance. Stage 1 is complete in SUMO on a simple intersection; Stage 2 moves to a real city intersection.</p>
   </div>
 </header>
 
@@ -51,7 +51,7 @@
         <div class="seg" id="ctrlSeg">
           <button data-c="fixed" aria-pressed="false"><span class="k" style="background:var(--c-fixed)"></span><span>Fixed-time<small>Webster plan</small></span></button>
           <button data-c="longest" aria-pressed="false"><span class="k" style="background:var(--c-longest)"></span><span>Longest-queue<small>Rule-based</small></span></button>
-          <button data-c="rule" aria-pressed="false"><span class="k" style="background:var(--c-rule)"></span><span>Actuated<small>Rule-based</small></span></button>
+          <button data-c="rule" aria-pressed="false"><span class="k" style="background:var(--c-rule)"></span><span>Actuated<small>Extra baseline</small></span></button>
           <button data-c="q" aria-pressed="true"><span class="k" style="background:var(--c-q)"></span><span>Q-learning<small id="qLbl">training…</small></span></button>
           <button data-c="dqn" aria-pressed="false" disabled><span class="k" style="background:var(--c-dqn)"></span><span>DQN<small id="dqnLbl">train it below</small></span></button>
         </div>
@@ -118,8 +118,8 @@
     <div class="strip"><b>Safety constraints (same for all controllers):</b> minimum green 10 s · yellow 3 s + all-red 2 s on every switch · maximum green 60 s, so no direction is starved.</div>
     <div class="cards" style="margin-top:18px">
       <div class="card accent" style="--c:var(--c-fixed)"><h3>Baseline 1 · Fixed-time</h3><p class="sub" style="margin-top:0">Cycle length and green splits calculated for each scenario with Webster's method <span class="cite">[10]</span> from the average demand.</p></div>
-      <div class="card accent" style="--c:var(--c-longest)"><h3>Baseline 2 · Longest queue</h3><p class="sub" style="margin-top:0">Give green to the direction with more waiting cars. This is the rule from our proposal. In peak traffic it switches too often and loses capacity, so we added a stronger rule, Baseline 3.</p></div>
-      <div class="card accent" style="--c:var(--c-rule)"><h3>Baseline 3 · Actuated</h3><p class="sub" style="margin-top:0">Keep green while cars are still queued on the green approaches; switch once they have cleared and someone is waiting on red.</p></div>
+      <div class="card accent" style="--c:var(--c-longest)"><h3>Baseline 2 · Rule-based (longest queue)</h3><p class="sub" style="margin-top:0">After minimum green, give green to the longest queue. In the browser model it switches too often in peak traffic and loses capacity, so we added one more rule for comparison.</p></div>
+      <div class="card accent" style="--c:var(--c-rule)"><h3>Extra baseline · Actuated</h3><p class="sub" style="margin-top:0">Keep green while cars are still queued on the green approaches; switch once they have cleared and someone is waiting on red.</p></div>
     </div>
   </div>
 </section>
@@ -183,7 +183,37 @@
       <h3>Does the result hold when training is repeated?</h3>
       <p>One training run can be lucky. Here every agent was trained 5 times with different seeds and tested on the same 10 unseen traffic seeds. Cells show the mean, with the range over the 5 runs below it. The two 75-hour columns give both agents the same amount of traffic.</p>
       <div class="table-wrap" id="studyTable"></div>
-      <div class="summary"><ul id="studyText"><li><b>RQ1, against fixed-time:</b> with enough training, both agents wait less than fixed-time in all 5 scenarios. DQN trained for only 75 hours is worse than fixed-time in low traffic in 4 of 5 runs.</li><li><b>RQ1, against actuated:</b> no agent beats this simple rule consistently. Of the 25 run-and-scenario pairs of the 600-hour DQN, 2 are clearly better than actuated, 9 clearly worse and 14 show no clear difference (95% paired intervals).</li><li><b>RQ2:</b> with the same 75 hours of traffic, DQN is far better than Q-learning in every scenario. With 600 hours it is also better on average than Q-learning with 3,000 hours. DQN learns from less traffic, but each hour costs much more computing time.</li></ul></div>
+      <div class="summary"><ul id="studyText"><li><b>RQ1, against fixed-time:</b> with enough training, both agents wait less than fixed-time in all 5 scenarios. DQN trained for only 75 hours is worse than fixed-time in off-peak traffic in 4 of 5 runs.</li><li><b>RQ1, against actuated:</b> no agent beats this simple rule consistently. Of the 25 run-and-scenario pairs of the 600-hour DQN, 2 are clearly better than actuated, 9 clearly worse and 14 show no clear difference (95% paired intervals).</li><li><b>RQ2:</b> with the same 75 hours of traffic, DQN is far better than Q-learning in every scenario. With 600 hours it is also better on average than Q-learning with 3,000 hours. DQN learns from less traffic, but each hour costs much more computing time.</li></ul></div>
+    </div>
+  </div>
+</section>
+
+<!-- SUMO -->
+<section class="block" id="sumo">
+  <div class="wrap">
+    <div class="kicker">05 · SUMO experiment</div>
+    <h2>The same controllers in the SUMO simulator</h2>
+    <div class="rule"></div>
+    <p class="intro">SUMO [8] simulates every vehicle: acceleration, gaps, turning and yielding. This is Stage 1 of the plan, a simple 4-way intersection with a left-turn lane on every approach. It is not a real city intersection yet; that is Stage 2.</p>
+    <div class="bench-card">
+      <div class="bench-head"><div class="status">10 unseen seeds per scenario · agents: 5 training runs of 300 simulated hours each</div>
+        <div class="row"><label for="sumoMetric" class="status" style="min-height:0">Metric</label>
+          <select id="sumoMetric"><option value="wait">Average waiting time (s)</option><option value="queue">Average queue (vehicles)</option><option value="throughput">Throughput (vehicles / h)</option><option value="stops">Stops per vehicle</option></select></div></div>
+      <div class="legend" id="sumoLegend"></div>
+      <div class="chart" id="sumoChart"></div>
+      <div class="table-wrap" id="sumoTable"></div>
+      <p class="status" style="margin-top:10px">Agents: mean, with the range over 5 training runs below it. Percentages compare with fixed-time.</p>
+      <div class="summary"><ul>
+        <li><b>RQ1, target of 10% less waiting than fixed-time without losing throughput:</b> DQN reaches it in 3 of 5 scenarios (peak −14%, unbalanced −12%, held-out −57%). Off-peak (−5%) and medium (−9%) miss it. Q-learning reaches it only on the held-out pattern.</li>
+        <li><b>RQ1, against the rules:</b> the longest-queue rule waits less than DQN in off-peak and medium traffic in all 5 runs. In peak traffic there is no clear difference.</li>
+        <li><b>RQ2:</b> DQN waits less than Q-learning on average in every scenario, and in peak traffic in all 5 runs (24.8 s against 32.0 s). It costs about 40% more training time: 156 s against 110 s.</li>
+        <li><b>Alternative reward (change in total waiting time):</b> no clear gain. It helped Q-learning in peak traffic (27.6 s) but hurt it in unbalanced traffic (17.1 s against 13.5 s); DQN changed little, except for a worse held-out result (10.3 s against 8.6 s).</li>
+        <li><b>Different from the browser model:</b> there the longest-queue rule collapses in peak traffic, in SUMO it does not. Conclusions from the simple model should not be carried over without a check.</li>
+      </ul></div>
+    </div>
+    <div class="grid-2" style="margin-top:18px">
+      <div class="card"><h3>Setup</h3><ul><li>Lane-area detectors on the last 150 m act as queue sensors</li><li>One decision per second; minimum green 10 s, yellow 3 s + all-red 2 s, maximum green 60 s</li><li>Assumed, not measured: 216–720 vehicles / h per approach; 65% straight, 20% left, 15% right</li><li>Python agents control the light through SUMO's TraCI-compatible library</li></ul></div>
+      <div class="card"><h3>Validation checks: all passed</h3><ul><li>Planned vehicles = arrived + still in the network</li><li>No collisions and no lost (“teleported”) vehicles</li><li>Green always 10–60 s, also for a random controller</li><li>The same seed repeats the same result</li><li>Still open: lanes and phases against the satellite view (needs the real map)</li></ul></div>
     </div>
   </div>
 </section>
@@ -191,7 +221,7 @@
 <!-- SIMULATOR -->
 <section class="block" id="sim-model">
   <div class="wrap">
-    <div class="kicker">05 · Environment</div>
+    <div class="kicker">06 · Browser model</div>
     <h2>The simulator and its validation checks</h2>
     <div class="rule"></div>
     <div class="grid-2" style="align-items:start">
@@ -211,18 +241,20 @@
 <!-- PLAN -->
 <section class="block" id="plan">
   <div class="wrap">
-    <div class="kicker">06 · Work plan</div>
+    <div class="kicker">07 · Work plan</div>
     <h2>Two stages</h2>
     <div class="rule"></div>
     <div class="timeline">
       <div class="stage" style="--c:var(--teal)"><div class="when">Stage 1 · Core<small>Weeks 1–6</small></div>
-        <div><b>Simple intersection, baselines, Q-learning and DQN</b> <span class="pill done">Prototype on this page</span>
+        <div><b>Simple intersection, baselines, Q-learning and DQN</b> <span class="pill done">Done in SUMO and in the browser</span>
           <ul><li>Simulator with validation checks, fixed-time, longest-queue and actuated baselines</li><li>Tabular Q-learning and DQN, fair benchmark on unseen seeds</li><li>Week 6 checkpoint: if RL does not beat fixed-time, simplify the state and reward</li></ul></div></div>
       <div class="stage" style="--c:var(--c-dqn)"><div class="when">Stage 2 · Extension<small>Weeks 7–12</small></div>
         <div><b>Real intersection in SUMO</b> <span class="cite">[8]</span> <span class="pill next">Next</span>
           <ul><li>Import a real city intersection from OpenStreetMap <span class="cite">[9]</span>; check lanes and phases</li><li>Connect the same agents through TraCI; off-peak and peak traffic flows</li><li>Full evaluation, final report and demo</li></ul></div></div>
     </div>
     <div class="strip"><b>If RL performs worse:</b> we report it, inspect the failure cases, and discuss when a simpler fixed-time or rule-based method is the better choice.</div>
+    <h3 style="margin:28px 0 10px">Risks and fallback plan</h3>
+    <div class="table-wrap" style="margin-top:0"><table class="res risk"><tr><th>Risk</th><th>Mitigation</th><th>Fallback</th></tr><tr><td>Agent does not learn or overfits to one pattern</td><td>Learning curves; tests only on unseen seeds and a held-out pattern</td><td>Simpler state and reward (Week 6 checkpoint)</td></tr><tr><td>Map data is incomplete (wrong lanes or phases)</td><td>Fix the network in netedit using satellite view</td><td>Simplified version of the same intersection</td></tr><tr><td>DQN training is unstable</td><td>Experience replay, target network, 5 training seeds</td><td>Report Q-learning as the main RL result</td></tr><tr><td>No real traffic counts</td><td>Realistic off-peak and peak flow levels</td><td>State flows as an assumption; test several levels</td></tr></table></div>
   </div>
 </section>
 
@@ -248,12 +280,13 @@
 </section>
 
 <footer>
-  <div class="wrap">SIS team project · Omar Zhaniya, Kineshova Aruzhan · Stage 1 prototype: simulation, training and benchmark run in the browser.</div>
+  <div class="wrap">SIS team project · Omar Zhaniya, Kineshova Aruzhan · Stage 1: browser demo and SUMO experiment.</div>
 </footer>
 
 <script src="js/sim.js"></script>
 <script src="js/charts.js"></script>
 <script src="js/study-data.js"></script>
+<script src="js/sumo-data.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

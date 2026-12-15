@@ -394,6 +394,36 @@
     }
     tw.appendChild(tbl);
   }
+  // ======================================================================
+  // SUMO RESULTS (pre-computed by sumo/run.py)
+  // ======================================================================
+  function renderSumo() {
+    const D = window.SUMO; if (!D) return;
+    const metric = $('sumoMetric').value, high = metric === 'throughput';
+    const f = v => metric === 'throughput' ? Math.round(v).toString() : v.toFixed(metric === 'stops' ? 2 : 1);
+    const scen = ['offpeak', 'medium', 'peak', 'unbalanced', 'heldout'], names = ['Off-peak', 'Medium', 'Peak', 'Unbalanced', 'Held-out'];
+    const cols = [['fixed', 'fixed', 'Fixed-time'], ['longest', 'longest', 'Longest-queue'], ['actuated', 'rule', 'Actuated'], ['q_queue', 'q', 'Q-learning'], ['dqn_queue', 'dqn', 'DQN']];
+    const vals = (k, s) => D.results[k].test[s][metric];
+    const lg = $('sumoLegend'); lg.textContent = '';
+    for (const [, col, t] of cols) { const s = document.createElement('span'), i = document.createElement('i'); i.style.background = COLORS[col]; s.append(i, t); lg.appendChild(s); }
+    C.barChart($('sumoChart'), { categories: names, series: cols.map(([k, col, t]) => ({ name: t, color: COLORS[col], values: scen.map(s => ({ mean: meanOf(vals(k, s)) })) })),
+      fmt: f, aria: 'SUMO results by scenario and controller' });
+    const tw = $('sumoTable'), tbl = document.createElement('table'); tbl.className = 'res'; tw.textContent = '';
+    const hr = tbl.insertRow(); for (const t of ['Scenario', ...cols.map(x => x[2])]) { const th = document.createElement('th'); th.textContent = t; hr.appendChild(th); }
+    scen.forEach((s, i) => {
+      const tr = tbl.insertRow(); tr.insertCell().textContent = names[i];
+      const ms = cols.map(([k]) => meanOf(vals(k, s))), best = high ? Math.max(...ms) : Math.min(...ms);
+      cols.forEach(([k], j) => {
+        const td = tr.insertCell(), v = vals(k, s), d = document.createElement('span'); td.textContent = f(ms[j]); d.className = 'd';
+        if (ms[j] === best) td.className = 'best';
+        const pct = (ms[j] / ms[0] - 1) * 100;
+        d.textContent = (v.length > 1 ? f(Math.min(...v)) + '–' + f(Math.max(...v)) + ' · ' : '') + (j ? signed(pct, 0) + '%' : '');
+        td.appendChild(d);
+      });
+    });
+    tw.appendChild(tbl);
+  }
+
   $('benchBtn').addEventListener('click', runBenchmark);
   $('metricSel').addEventListener('change', renderBench);
 
@@ -454,5 +484,7 @@
   requestAnimationFrame(frame);
   setTimeout(runChecks, 50);
   renderStudy();
+  renderSumo();
+  $('sumoMetric').addEventListener('change', renderSumo);
   train('q');
 })();

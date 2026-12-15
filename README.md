@@ -30,6 +30,8 @@ js/worker.js      trains agents in a background thread
 js/charts.js      small SVG charts (no libraries)
 js/app.js         page logic: demo, training, benchmark, checks
 js/study-data.js  results of the repeated-training study (generated)
+sumo/             SUMO experiment: network builder, environment, agents, results
+js/sumo-data.js   SUMO results shown on the page (generated)
 tools/study.js    script that produces them (Node, not used by the page)
 .nojekyll         tells GitHub Pages to serve files as they are
 ```
@@ -96,10 +98,28 @@ If the numbers change, update the three conclusions under the table in `index.ht
 
 (Or from the terminal: `npx vercel` inside this folder.)
 
-## Stage 2
+## SUMO experiment (folder `sumo/`)
 
-The next stage runs the same agents in the SUMO simulator on a real city intersection
-imported from OpenStreetMap, connected through TraCI.
+```bash
+pip install eclipse-sumo libsumo sumolib numpy
+cd sumo
+python build_net.py simple      # Stage 1: simple 4-way intersection
+python run.py check simple      # validation checks
+python run.py study simple      # trains 20 agents: about 25 min on 2 cores
+python run.py web simple        # updates the website data
+```
+
+**Stage 2, real intersection:** export the area as `map.osm` from openstreetmap.org, then
+
+```bash
+python build_net.py osm map.osm my_crossing
+netedit nets/my_crossing/net.net.xml    # compare lanes and phases with the satellite view
+python run.py check my_crossing
+python run.py study my_crossing
+```
+
+Traffic volumes and turning shares are assumptions, set at the top of `sumo/env.py`.
+A fair Webster plan, the same seeds and the same safety limits apply to every controller.
 
 ## References
 

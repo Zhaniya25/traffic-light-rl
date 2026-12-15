@@ -195,3 +195,6 @@ footer { padding: 36px 0 48px; color: var(--dim); font-size: 13.5px; }
   section.block { padding: 52px 0; }
   .hero { padding: 48px 0 40px; }
 }
+
+/* risks */
+table.risk th, table.risk td { text-align: left; vertical-align: top; }
